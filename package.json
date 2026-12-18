@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test server/__tests__/*.test.ts",
     "shots": "node scripts/screenshots.mjs",
-    "build:static": "tsc --noEmit -p tsconfig.json && VITE_STATIC_MODE=true VITE_BASE=${VITE_BASE:-/trade-gorilla/} vite build --outDir dist-static"
+    "build:static": "tsc --noEmit -p tsconfig.json && VITE_STATIC_MODE=true VITE_BASE=${VITE_BASE:-/trade-gorilla/} vite build --outDir dist-static",
+    "build:pages": "npm run build:static && node scripts/copy-pages.mjs"
   },
   "dependencies": {
     "express": "^4.19.2",

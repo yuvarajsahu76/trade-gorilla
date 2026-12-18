@@ -10,7 +10,7 @@ touches a real balance, and never invents a price.
 - Premium white interface: dashboard, markets, trading terminal with TradingView Lightweight Charts,
   portfolio, open orders, history, watchlist, settings. Responsive down to a 390px phone.
 
-![Dashboard](docs/dashboard.png)
+![Dashboard](docs/img/dashboard.png)
 
 ---
 
@@ -129,7 +129,28 @@ reset, WebSocket disconnection and recovery, and the offline banner.
 
 ## Deploying
 
-**Render (one click, free tier).** `render.yaml` is a Blueprint for a free Node web service.
+### GitHub Pages (browser-only build, no server, no account beyond GitHub)
+
+The same app also builds as pure static files with the execution engine running in the browser
+(`VITE_STATIC_MODE=true`). State is kept in IndexedDB, market data comes straight from Binance, and
+`shared/engine` guarantees the same fees, slippage, reservations and P&L as the server build.
+
+```bash
+npm run build:pages     # static build copied into docs/
+```
+
+Pages serves the branch folder `docs/` directly, so there is no Actions workflow to enable and no
+extra token scope to grant: commit `docs/`, set Settings -> Pages -> Source to "Deploy from a branch"
+(main / docs), and the site appears at `https://<user>.github.io/trade-gorilla/`.
+
+Differences from the server build, all intentional: the account lives in this browser only (clearing
+site data resets it), there is no shared multi-device account, and when the Binance WebSocket is
+blocked the badge goes to OFFLINE instead of a server-relayed DELAYED, because there is no server to
+relay through.
+
+### Render (server build, one click, free tier)
+
+`render.yaml` is a Blueprint for a free Node web service.
 
 1. Push this repo to GitHub (private is fine).
 2. render.com → **New +** → **Blueprint** → select this repo → **Apply**.
