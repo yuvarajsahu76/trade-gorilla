@@ -3,7 +3,7 @@ import type { OrderDTO } from '../../shared/types';
 import { api, ApiClientError } from '../lib/api';
 import { useAccount } from '../lib/store';
 import { useMarket } from '../lib/marketContext';
-import { fmtDateTime, fmtPrice, fmtQty, fmtUsd, timeAgo } from '../lib/format';
+import { fmtDateTime, fmtInr, fmtInrPrice, fmtQty, timeAgo } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { Card, CardHeader, Chip, EmptyState, ErrorNote, Progress, Skeleton } from '../components/ui';
 
@@ -36,7 +36,7 @@ export function OpenOrders() {
     setBusy(order.id);
     try {
       await cancelOrder(order.id);
-      toast.push('success', 'Order cancelled', `Reserved funds for ${order.symbol} were released.`);
+      toast.push('success', 'Order cancelled', `Reserved money for ${order.symbol} is free again.`);
       load();
     } catch (err) {
       toast.push('error', 'Could not cancel', err instanceof ApiClientError ? err.message : 'Unknown error.');
@@ -46,23 +46,22 @@ export function OpenOrders() {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 sm:space-y-4">
       <Card>
-        <CardHeader title="Open orders" subtitle="Limit orders waiting for the market to reach your price" />
+        <CardHeader title="Open orders" />
         {error ? (
-          <div className="p-3">
+          <div className="px-4 pb-4">
             <ErrorNote onRetry={load}>{error}</ErrorNote>
           </div>
         ) : orders === null ? (
-          <div className="space-y-1 p-3">
+          <div className="space-y-1 px-4 pb-4">
             {Array.from({ length: 3 }).map((_, index) => (
-              <Skeleton key={index} className="h-8" />
+              <Skeleton key={index} className="h-9" />
             ))}
           </div>
         ) : orders.length === 0 ? (
           <EmptyState
             title="No working orders"
-            detail="Limit orders appear here until they fill or you cancel them. Market orders fill immediately and never rest."
             action={
               <button type="button" className="btn-primary" onClick={() => (window.location.hash = '#/trade')}>
                 Place an order
@@ -70,64 +69,45 @@ export function OpenOrders() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px]">
-              <thead className="bg-ink-50/60">
-                <tr>
-                  <th className="th">Pair</th>
-                  <th className="th">Side</th>
-                  <th className="th text-right">Limit price</th>
-                  <th className="th text-right">Quantity</th>
-                  <th className="th text-right">Filled</th>
-                  <th className="th w-28">Progress</th>
-                  <th className="th text-right">Reserved</th>
-                  <th className="th text-right">Placed</th>
-                  <th className="th text-right"> </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-100">
-                {orders.map((order) => {
-                  const meta = symbols.find((item) => item.symbol === order.symbol);
-                  const filledRatio = Number(order.filledQuantity) / Number(order.quantity || '1');
-                  return (
-                    <tr key={order.id} className="row-hover">
-                      <td className="td font-medium">{order.symbol}</td>
-                      <td className="td">
-                        <Chip tone={order.side === 'BUY' ? 'pos' : 'neg'}>{order.side}</Chip>
-                      </td>
-                      <td className="td text-right">{fmtPrice(order.price ?? '0', meta?.quotePrecision ?? 2)}</td>
-                      <td className="td text-right">{fmtQty(order.quantity, meta?.basePrecision ?? 8)}</td>
-                      <td className="td text-right">{fmtQty(order.filledQuantity, meta?.basePrecision ?? 8)}</td>
-                      <td className="td">
-                        <Progress value={filledRatio} />
-                      </td>
-                      <td className="td text-right text-ink-600">
-                        {order.side === 'BUY' ? `${fmtUsd(order.lockedAmount)}` : `${fmtQty(order.lockedAmount, meta?.basePrecision ?? 8)} ${meta?.baseAsset ?? ''}`}
-                      </td>
-                      <td className="td text-right text-ink-500" title={fmtDateTime(order.createdAt, tz)}>
-                        {timeAgo(order.createdAt)}
-                      </td>
-                      <td className="td text-right">
-                        <button
-                          type="button"
-                          onClick={() => void cancel(order)}
-                          disabled={busy === order.id}
-                          className="rounded-md border border-ink-200 px-2 py-1 text-[11.5px] font-medium text-neg hover:bg-neg/[0.04] disabled:opacity-50"
-                        >
-                          {busy === order.id ? 'Cancelling…' : 'Cancel'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="divide-y divide-ink-100">
+            {orders.map((order) => {
+              const meta = symbols.find((item) => item.symbol === order.symbol);
+              const filledRatio = Number(order.filledQuantity) / Number(order.quantity || '1');
+              return (
+                <div key={order.id} className="px-4 py-3 sm:px-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1.5 text-[13.5px] font-medium text-ink-900">
+                        {order.symbol.replace('USDT', '')}
+                        <Chip tone={order.side === 'BUY' ? 'pos' : 'neg'}>{order.side === 'BUY' ? 'buy' : 'sell'}</Chip>
+                        <span className="tabular-nums text-ink-700">{fmtInrPrice(order.price ?? '0', meta?.quotePrecision ?? 2)}</span>
+                      </p>
+                      <p className="mt-0.5 truncate text-[11.5px] tabular-nums text-ink-400">
+                        {fmtQty(order.filledQuantity, meta?.basePrecision ?? 8)} / {fmtQty(order.quantity, meta?.basePrecision ?? 8)} {meta?.baseAsset} ·{' '}
+                        {order.side === 'BUY' ? fmtInr(order.lockedAmount) : `${fmtQty(order.lockedAmount, meta?.basePrecision ?? 8)} ${meta?.baseAsset}`} reserved
+                      </p>
+                      <p className="text-[11px] text-ink-400" title={fmtDateTime(order.createdAt, tz)}>
+                        placed {timeAgo(order.createdAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void cancel(order)}
+                      disabled={busy === order.id}
+                      className="shrink-0 rounded-lg border border-ink-200 px-2.5 py-1.5 text-[12px] font-medium text-neg hover:bg-neg/[0.04] disabled:opacity-50"
+                    >
+                      {busy === order.id ? 'Cancelling…' : 'Cancel'}
+                    </button>
+                  </div>
+                  <div className="mt-2">
+                    <Progress value={filledRatio} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>
-      <p className="text-[11px] leading-snug text-ink-400">
-        Reserved amounts are held back from your available balance so the same funds cannot be spent twice. Cancelling releases them immediately.
-      </p>
     </div>
   );
 }

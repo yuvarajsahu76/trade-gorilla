@@ -34,14 +34,14 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-ink-200 bg-white;
-    box-shadow: 0 1px 2px rgba(11, 13, 16, 0.04);
+    @apply rounded-2xl border border-ink-200/80 bg-white;
+    box-shadow: 0 1px 2px rgba(11, 13, 16, 0.03);
   }
   .card-pad {
     @apply p-3 sm:p-4;
   }
   .label {
-    @apply text-[11px] font-medium uppercase tracking-[0.04em] text-ink-400;
+    @apply text-[12px] font-medium text-ink-500;
   }
   .value {
     @apply tabular-nums font-semibold text-ink-900;
@@ -71,10 +71,10 @@
     @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium;
   }
   .th {
-    @apply whitespace-nowrap px-2 py-2 text-left text-[11px] font-medium uppercase tracking-[0.03em] text-ink-400;
+    @apply whitespace-nowrap px-2 py-2 text-left text-[11.5px] font-medium text-ink-400;
   }
   .td {
-    @apply whitespace-nowrap px-2 py-2 text-[13px] tabular-nums;
+    @apply whitespace-nowrap px-2 py-2.5 text-[13px] tabular-nums;
   }
   .row-hover {
     @apply hover:bg-ink-50/70;

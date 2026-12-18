@@ -3,7 +3,7 @@ import type { Timeframe } from '../../shared/types';
 import { useMarket } from '../lib/marketContext';
 import { api } from '../lib/api';
 import { useAccount } from '../lib/store';
-import { fmtPct, fmtPrice, fmtQty, fmtUsd, timeAgo } from '../lib/format';
+import { fmtInrCompact, fmtInrPrice, fmtPct, fmtQty, timeAgo } from '../lib/format';
 import { PriceChart } from '../components/Chart';
 import { OrderPanel } from '../components/OrderPanel';
 import { OrderBook } from '../components/OrderBook';
@@ -39,7 +39,7 @@ function PairPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
   }, [symbols, mini, query]);
 
   return (
-    <Modal open={open} onClose={onClose} title="Select trading pair">
+    <Modal open={open} onClose={onClose} title="Choose a coin">
       <input
         autoFocus
         className="field mb-2"
@@ -57,26 +57,26 @@ function PairPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
               setSymbol(row.symbol);
               onClose();
             }}
-            className={`flex w-full items-center justify-between rounded-lg px-2 py-2 text-left hover:bg-ink-50 ${symbol === row.symbol ? 'bg-ink-100' : ''}`}
+            className={`flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left hover:bg-ink-50 ${symbol === row.symbol ? 'bg-ink-100' : ''}`}
           >
-            <span className="text-[13px] font-medium text-ink-900">
+            <span className="text-[13.5px] font-medium text-ink-900">
               {row.base}
-              <span className="text-[11px] font-normal text-ink-400">/USDT</span>
+              <span className="text-[11px] font-normal text-ink-400"> / USDT</span>
             </span>
-            <span className="flex items-center gap-2 text-[12px] tabular-nums">
-              <span className="text-ink-700">{row.price ? fmtPrice(row.price, row.precision) : '-'}</span>
+            <span className="flex items-center gap-2 text-[12.5px] tabular-nums">
+              <span className="text-ink-700">{row.price ? fmtInrPrice(row.price, row.precision) : '-'}</span>
               <span className={row.change !== null && row.change >= 0 ? 'text-pos' : 'text-neg'}>{row.change !== null ? `${row.change >= 0 ? '+' : ''}${row.change.toFixed(2)}%` : ''}</span>
             </span>
           </button>
         ))}
-        {!rows.length ? <p className="px-2 py-6 text-center text-[12px] text-ink-400">No pair matched.</p> : null}
+        {!rows.length ? <p className="px-2 py-6 text-center text-[12px] text-ink-400">No coin matched.</p> : null}
       </div>
     </Modal>
   );
 }
 
 export function Trade() {
-  const { symbol, meta, ticker, mini, book, trades, timeframe, setTimeframe, kline, status } = useMarket();
+  const { symbol, meta, ticker, mini, book, trades, timeframe, setTimeframe, kline } = useMarket();
   const { snapshot, cancelOrder, refresh } = useAccount();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -98,86 +98,80 @@ export function Trade() {
   const openOrders = snapshot?.openOrders.filter((order) => order.symbol === symbol) ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 sm:space-y-4">
       <ConnectionNote />
 
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
-          <button type="button" onClick={() => setPickerOpen(true)} className="flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-ink-50">
-            <span className="text-[15px] font-semibold text-ink-900">
+        <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <button type="button" onClick={() => setPickerOpen(true)} className="flex items-center gap-1.5 rounded-lg py-0.5 hover:opacity-70">
+            <span className="text-[17px] font-semibold text-ink-900">
               {meta?.baseAsset ?? symbol.replace('USDT', '')}
-              <span className="text-[12px] font-normal text-ink-400">/USDT</span>
+              <span className="text-[12px] font-normal text-ink-400"> / USDT</span>
             </span>
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8b95a1" strokeWidth="1.6">
               <path d="M4 6.5L8 10.5l4-4" />
             </svg>
           </button>
 
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="flex items-baseline gap-2">
-              <span className="text-[18px] font-semibold tabular-nums text-ink-900">{live ? fmtPrice(live.lastPrice, precision) : '-'}</span>
-              <span className={`text-[12px] font-medium tabular-nums ${change === null ? 'text-ink-400' : change >= 0 ? 'text-pos' : 'text-neg'}`}>{fmtPct(change)}</span>
-            </div>
-            <div className="hidden gap-4 sm:flex">
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.04em] text-ink-400">24h high</p>
-                <p className="text-[12px] tabular-nums text-ink-800">{live ? fmtPrice(live.high, precision) : '-'}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.04em] text-ink-400">24h low</p>
-                <p className="text-[12px] tabular-nums text-ink-800">{live ? fmtPrice(live.low, precision) : '-'}</p>
-              </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.04em] text-ink-400">24h volume</p>
-                <p className="text-[12px] tabular-nums text-ink-800">{live ? `$${(Number(live.quoteVolume) / 1_000_000).toFixed(2)}M` : '-'}</p>
-              </div>
+              <span className="text-[22px] font-semibold tabular-nums tracking-[-0.02em] text-ink-900 sm:text-[26px]">{live ? fmtInrPrice(live.lastPrice, precision) : '-'}</span>
+              <span className={`text-[13px] font-medium tabular-nums ${change === null ? 'text-ink-400' : change >= 0 ? 'text-pos' : 'text-neg'}`}>{fmtPct(change)}</span>
             </div>
             <span className="hidden sm:inline-flex">
               <StatusBadge />
             </span>
           </div>
         </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-ink-100 px-4 py-2 text-[12px] text-ink-500 sm:px-5">
+          <span>
+            High <span className="tabular-nums text-ink-800">{live ? fmtInrPrice(live.high, precision) : '-'}</span>
+          </span>
+          <span>
+            Low <span className="tabular-nums text-ink-800">{live ? fmtInrPrice(live.low, precision) : '-'}</span>
+          </span>
+          <span>
+            24h vol <span className="tabular-nums text-ink-800">{live ? fmtInrCompact(live.quoteVolume) : '-'}</span>
+          </span>
+        </div>
       </Card>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="order-1 space-y-3 lg:col-start-1 lg:row-start-1">
           <Card>
-            <div className="flex items-center justify-between border-b border-ink-100 px-3 py-1.5">
+            <div className="px-3 py-2">
               <Segmented<Timeframe> options={TIMEFRAMES} value={timeframe} onChange={setTimeframe} />
-              <span className="hidden text-[11px] text-ink-400 sm:block">{status === 'LIVE' ? 'live candles' : 'candles refresh every 20s'}</span>
             </div>
-            <PriceChart symbol={symbol} timeframe={timeframe} meta={meta} kline={kline} height={330} />
+            <PriceChart symbol={symbol} timeframe={timeframe} meta={meta} kline={kline} height={320} />
           </Card>
-
         </div>
 
         <div className="order-2 space-y-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <OrderPanel />
 
           <Card>
-            <CardHeader title="Open orders on this pair" subtitle={openOrders.length ? `${openOrders.length} working` : 'none'} />
+            <CardHeader title="Open orders" subtitle={openOrders.length ? `${openOrders.length} working` : 'none'} />
             {openOrders.length === 0 ? (
-              <p className="px-3 py-4 text-center text-[12px] text-ink-400">No working orders for {symbol}.</p>
+              <p className="px-4 py-5 text-center text-[12px] text-ink-400">No working orders.</p>
             ) : (
               <div className="divide-y divide-ink-100">
                 {openOrders.map((order) => {
                   const filled = Number(order.filledQuantity) / Number(order.quantity || '1');
                   return (
-                    <div key={order.id} className="px-3 py-2">
+                    <div key={order.id} className="px-4 py-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5 text-[12px]">
+                        <span className="flex items-center gap-1.5 text-[12.5px]">
                           <Chip tone={order.side === 'BUY' ? 'pos' : 'neg'}>{order.side}</Chip>
-                          <span className="tabular-nums text-ink-800">{fmtPrice(order.price ?? '0', precision)}</span>
+                          <span className="tabular-nums text-ink-800">{fmtInrPrice(order.price ?? '0', precision)}</span>
                         </span>
-                        <button type="button" onClick={() => void cancelOrder(order.id)} className="text-[11.5px] font-medium text-neg underline underline-offset-2">
+                        <button type="button" onClick={() => void cancelOrder(order.id)} className="text-[12px] font-medium text-neg underline underline-offset-2">
                           Cancel
                         </button>
                       </div>
-                      <p className="mt-1 text-[11px] tabular-nums text-ink-500">
-                        {fmtQty(order.filledQuantity, meta?.basePrecision ?? 8)} / {fmtQty(order.quantity, meta?.basePrecision ?? 8)} {meta?.baseAsset} filled ·{' '}
-                        {timeAgo(order.createdAt)}
+                      <p className="mt-1 text-[11.5px] tabular-nums text-ink-500">
+                        {fmtQty(order.filledQuantity, meta?.basePrecision ?? 8)} / {fmtQty(order.quantity, meta?.basePrecision ?? 8)} {meta?.baseAsset} · {timeAgo(order.createdAt)}
                       </p>
-                      <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-ink-100">
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-ink-100">
                         <div className="h-full bg-ink-900" style={{ width: `${Math.min(100, filled * 100)}%` }} />
                       </div>
                     </div>
@@ -186,30 +180,21 @@ export function Trade() {
               </div>
             )}
           </Card>
-
-          <div className="card px-3 py-2.5">
-            <p className="text-[11px] leading-snug text-ink-500">
-              Balance: <span className="font-medium text-ink-800">{fmtUsd(snapshot?.summary.usdtFree ?? '0')}</span> USDT available
-              {snapshot?.summary.usdtLocked && Number(snapshot.summary.usdtLocked) > 0 ? ` · ${fmtUsd(snapshot.summary.usdtLocked)} reserved` : ''}
-            </p>
-          </div>
         </div>
 
         <div className="order-3 grid gap-3 sm:grid-cols-2 lg:col-start-1 lg:row-start-2">
           <Card>
-            <CardHeader title="Order book" subtitle="Binance depth, 20 levels" />
+            <CardHeader title="Order book" />
             <OrderBook book={book} precision={precision} />
           </Card>
           <Card>
-            <CardHeader title="Recent trades" subtitle="Live market prints" />
+            <CardHeader title="Recent trades" />
             <TradesFeed trades={trades} precision={precision} tz={snapshot?.tz ?? 'Asia/Kolkata'} />
           </Card>
         </div>
       </div>
 
-      {!snapshot?.symbols.length ? (
-        <EmptyState title="Trading pairs unavailable" detail="The server could not reach Binance exchangeInfo, so pairs cannot be validated right now." />
-      ) : null}
+      {!snapshot?.symbols.length ? <EmptyState title="Coins unavailable" detail="Binance pair data could not be reached." /> : null}
 
       <PairPicker open={pickerOpen} onClose={() => setPickerOpen(false)} />
     </div>

@@ -14,7 +14,7 @@ import { useMarket } from '../lib/marketContext';
 import { useToast } from '../lib/toast';
 import { fetchDepth } from '../lib/market';
 import { ApiClientError } from '../lib/api';
-import { fmtMoney, fmtPrice, fmtQty, fmtUsd, units } from '../lib/format';
+import { fmtInr, fmtInrPrice, fmtQty, inrInputFromUsdt, snapToTick, units, usdtFromInrInput } from '../lib/format';
 import { KeyValue, Modal, Segmented, Spinner } from './ui';
 
 type OrderType = 'MARKET' | 'LIMIT';
@@ -27,7 +27,7 @@ export function OrderPanel() {
   const [side, setSide] = useState<Side>('BUY');
   const [type, setType] = useState<OrderType>('MARKET');
   const [qty, setQty] = useState('');
-  const [price, setPrice] = useState('');
+  const [priceInr, setPriceInr] = useState('');
   const [fallbackBook, setFallbackBook] = useState<DepthEvent | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +55,7 @@ export function OrderPanel() {
 
   useEffect(() => {
     setQty('');
-    setPrice('');
+    setPriceInr('');
     setFormError(null);
   }, [symbol]);
 
@@ -67,8 +67,11 @@ export function OrderPanel() {
   const baseAvailable = holding ? sub(units(holding.quantity) ?? 0n, units(holding.lockedQuantity) ?? 0n) : 0n;
 
   const precision = meta?.quotePrecision ?? 2;
+  const tick = meta ? parseDecimal(meta.tickSize) : 1n;
   const qtyUnits = units(qty) ?? 0n;
-  const priceUnits = units(price) ?? 0n;
+  // The limit price is typed in rupees and snapped to the pair's USDT tick before it is used.
+  const typedPriceUsdt = usdtFromInrInput(priceInr);
+  const priceUnits = typedPriceUsdt === null ? 0n : snapToTick(typedPriceUsdt, tick);
 
   const plan = useMemo(() => {
     if (!book || !meta || qtyUnits <= 0n) return null;
@@ -100,19 +103,25 @@ export function OrderPanel() {
       const qtyCheck = validateQuantity(meta, qtyUnits);
       if (!qtyCheck.ok) errors.push(qtyCheck);
     }
-    if (type === 'LIMIT' && price.trim()) {
+    if (type === 'LIMIT' && priceInr.trim()) {
       const priceCheck = validatePrice(meta, priceUnits);
       if (!priceCheck.ok) errors.push(priceCheck);
     }
     if (type === 'LIMIT' && qtyUnits > 0n && priceUnits > 0n) {
       const notionalCheck = validateNotional(meta, qtyUnits, priceUnits);
-      if (!notionalCheck.ok) errors.push(notionalCheck);
+      if (!notionalCheck.ok) {
+        errors.push({
+          ok: false,
+          code: 'MIN_NOTIONAL',
+          message: `Order value must be at least ${fmtInr(meta.minNotional)} (this one is ${fmtInr(notional)}).`,
+        });
+      }
     }
     if (side === 'BUY' && plan && plan.fills.length > 0 && totalCost > usdtFree) {
       errors.push({
         ok: false,
         code: 'INSUFFICIENT_BALANCE',
-        message: `This needs about ${fmtUsd(totalCost)} including fees. You have ${fmtUsd(usdtFree)} available.`,
+        message: `This needs about ${fmtInr(totalCost)}. You have ${fmtInr(usdtFree)}.`,
       });
     }
     if (side === 'SELL' && qtyUnits > baseAvailable) {
@@ -126,7 +135,7 @@ export function OrderPanel() {
       errors.push({
         ok: false,
         code: 'NO_LIQUIDITY',
-        message: `This limit buy rests below the market (best ask ${fmtPrice(bestAsk, precision)}). It will stay open until the price reaches your limit.`,
+        message: `This buy sits below the market (best ${fmtInrPrice(bestAsk, precision)}). It waits until the price comes down.`,
       });
     }
   }
@@ -154,7 +163,7 @@ export function OrderPanel() {
 
   const useBestPrice = () => {
     const reference = side === 'BUY' ? bestAsk : bestBid;
-    if (reference) setPrice(formatDecimal(reference));
+    if (reference) setPriceInr(inrInputFromUsdt(reference, 6));
   };
 
   const submit = async () => {
@@ -172,18 +181,18 @@ export function OrderPanel() {
         ...(type === 'LIMIT' ? { price: formatDecimal(priceUnits) } : {}),
       });
       if (response.duplicate) {
-        toast.push('info', 'Already submitted', 'This order was already received, so it was not placed twice.');
+        toast.push('info', 'Already submitted', 'This order was not placed twice.');
       } else if (response.order.status === 'FILLED') {
         const fillPrice = response.executions[0]?.price;
         toast.push(
           'success',
           `${side === 'BUY' ? 'Bought' : 'Sold'} ${fmtQty(response.order.filledQuantity, meta.basePrecision)} ${meta.baseAsset}`,
-          `${response.executions.length} fill${response.executions.length === 1 ? '' : 's'}${fillPrice ? ` at about ${fmtPrice(fillPrice, precision)}` : ''}. Fee ${fmtUsd(response.order.feePaid)}.`,
+          `${fillPrice ? `at about ${fmtInrPrice(fillPrice, precision)}. ` : ''}Fee ${fmtInr(response.order.feePaid)}.`,
         );
       } else if (response.order.status === 'PARTIALLY_FILLED' || response.order.status === 'EXPIRED') {
         toast.push('info', 'Partially filled', response.warnings.join(' ') || 'The book could not fill the whole order.');
       } else {
-        toast.push('success', 'Limit order placed', `${fmtQty(response.order.quantity, meta.basePrecision)} ${meta.baseAsset} at ${fmtPrice(response.order.price ?? '0', precision)}. It fills when the market reaches your price.`);
+        toast.push('success', 'Order placed', `${fmtQty(response.order.quantity, meta.basePrecision)} ${meta.baseAsset} at ${fmtInrPrice(response.order.price ?? '0', precision)}.`);
       }
       setReviewing(false);
       setQty('');
@@ -196,77 +205,70 @@ export function OrderPanel() {
     }
   };
 
-  const availableLabel = side === 'BUY' ? `${fmtUsd(usdtFree)} USDT` : `${fmtQty(baseAvailable, meta?.basePrecision ?? 8)} ${meta?.baseAsset ?? ''}`;
+  const availableLabel = side === 'BUY' ? fmtInr(usdtFree) : `${fmtQty(baseAvailable, meta?.basePrecision ?? 8)} ${meta?.baseAsset ?? ''}`;
 
   return (
     <div className="card">
-      <div className="flex items-center justify-between border-b border-ink-100 px-3 py-2">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[13px] font-semibold text-ink-900">Place order</span>
-          <span className="chip bg-ink-100 text-ink-500">paper</span>
-        </div>
-        <span className="text-[11px] text-ink-400">{(feeBps / 100).toFixed(2)}% fee</span>
+      <div className="flex items-center justify-between px-4 py-3">
+        <span className="text-[14px] font-semibold text-ink-900">Buy / Sell</span>
+        <span className="text-[11.5px] text-ink-400">{(feeBps / 100).toFixed(2)}% fee</span>
       </div>
 
-      <div className="space-y-2.5 p-3">
-        <div className="grid grid-cols-2 gap-1.5">
+      <div className="space-y-3 px-4 pb-4">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setSide('BUY')}
-            className={`rounded-lg py-2 text-[13px] font-semibold transition-colors ${side === 'BUY' ? 'bg-pos text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200/70'}`}
+            className={`rounded-lg py-2.5 text-[13.5px] font-semibold transition-colors ${side === 'BUY' ? 'bg-pos text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200/70'}`}
           >
             Buy
           </button>
           <button
             type="button"
             onClick={() => setSide('SELL')}
-            className={`rounded-lg py-2 text-[13px] font-semibold transition-colors ${side === 'SELL' ? 'bg-neg text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200/70'}`}
+            className={`rounded-lg py-2.5 text-[13.5px] font-semibold transition-colors ${side === 'SELL' ? 'bg-neg text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200/70'}`}
           >
             Sell
           </button>
         </div>
 
-        <div className="flex items-center justify-between">
-          <Segmented<OrderType>
-            options={[
-              { value: 'MARKET', label: 'Market' },
-              { value: 'LIMIT', label: 'Limit' },
-            ]}
-            value={type}
-            onChange={(next) => {
-              setType(next);
-              setFormError(null);
-              if (next === 'LIMIT' && !price && bestAsk) setPrice(formatDecimal(bestAsk));
-            }}
-          />
-          <span className="text-[11px] text-ink-400">
-            {type === 'MARKET' ? 'fills now' : 'rests until price is met'}
-          </span>
-        </div>
+        <Segmented<OrderType>
+          className="w-full"
+          options={[
+            { value: 'MARKET', label: 'Market' },
+            { value: 'LIMIT', label: 'Limit' },
+          ]}
+          value={type}
+          onChange={(next) => {
+            setType(next);
+            setFormError(null);
+            if (next === 'LIMIT' && !priceInr && bestAsk) setPriceInr(inrInputFromUsdt(bestAsk, 6));
+          }}
+        />
 
         {type === 'LIMIT' ? (
           <label className="block">
-            <span className="mb-1 flex items-center justify-between text-[11px] text-ink-500">
-              Limit price (USDT)
-              <button type="button" onClick={useBestPrice} className="text-[11px] font-medium text-ink-700 underline underline-offset-2">
-                best {side === 'BUY' ? 'ask' : 'bid'}
+            <span className="mb-1 flex items-center justify-between text-[12px] text-ink-500">
+              Price (₹)
+              <button type="button" onClick={useBestPrice} className="text-[11.5px] font-medium text-ink-700 underline underline-offset-2">
+                market price
               </button>
             </span>
             <input
               className="field"
               inputMode="decimal"
-              value={price}
-              onChange={(event) => setPrice(event.target.value.replace(/[^0-9.]/g, ''))}
+              value={priceInr}
+              onChange={(event) => setPriceInr(event.target.value.replace(/[^0-9.]/g, ''))}
               placeholder="0.00"
-              aria-label="Limit price"
+              aria-label="Limit price in rupees"
             />
           </label>
         ) : null}
 
         <label className="block">
-          <span className="mb-1 flex items-center justify-between text-[11px] text-ink-500">
-            Quantity ({meta?.baseAsset ?? ''})
-            <span className="tabular-nums">avail {availableLabel}</span>
+          <span className="mb-1 flex items-center justify-between text-[12px] text-ink-500">
+            Amount ({meta?.baseAsset ?? ''})
+            <span className="tabular-nums">{availableLabel}</span>
           </span>
           <input
             className="field"
@@ -274,38 +276,36 @@ export function OrderPanel() {
             value={qty}
             onChange={(event) => setQty(event.target.value.replace(/[^0-9.]/g, ''))}
             placeholder={`min ${meta?.minQty ?? '0'}`}
-            aria-label="Quantity"
+            aria-label="Amount"
           />
         </label>
 
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-4 gap-1.5">
           {[25, 50, 75, 100].map((percent) => (
             <button
               key={percent}
               type="button"
               onClick={() => applyPercent(percent)}
-              className="rounded-md border border-ink-200 py-1 text-[11px] font-medium text-ink-600 hover:bg-ink-50"
+              className="rounded-md border border-ink-200 py-1.5 text-[11.5px] font-medium text-ink-600 hover:bg-ink-50"
             >
               {percent}%
             </button>
           ))}
         </div>
 
-        <div className="rounded-lg bg-ink-50/80 px-2.5 py-2">
-          <KeyValue label={side === 'BUY' ? 'Est. average price' : 'Est. average price'} value={estAvg ? fmtPrice(estAvg, precision) : '-'} />
-          <KeyValue label="Est. value" value={notional > 0n ? `${fmtMoney(notional, 2)} USDT` : '-'} />
-          <KeyValue label={`Est. fee (${(feeBps / 100).toFixed(2)}%)`} value={fee > 0n ? `${fmtMoney(fee, 2)} USDT` : '-'} />
+        <div className="rounded-xl bg-ink-50/80 px-3 py-2">
+          <KeyValue label="Price" value={estAvg ? fmtInrPrice(estAvg, precision) : '-'} />
+          <KeyValue label="Value" value={notional > 0n ? fmtInr(notional) : '-'} />
+          <KeyValue label="Fee" value={fee > 0n ? fmtInr(fee) : '-'} />
           <div className="mt-1 border-t border-ink-200/70 pt-1">
             <KeyValue
-              label={side === 'BUY' ? 'Total cost' : 'Net proceeds'}
-              value={plan && plan.fills.length ? `${fmtMoney(side === 'BUY' ? totalCost : netProceeds, 2)} USDT` : '-'}
-              tone="text-ink-900 font-semibold"
+              label={side === 'BUY' ? 'You pay' : 'You get'}
+              value={plan && plan.fills.length ? fmtInr(side === 'BUY' ? totalCost : netProceeds) : '-'}
+              tone="text-ink-900 font-semibold text-[14px]"
             />
           </div>
           {plan && plan.remaining > 0n && plan.fills.length > 0 ? (
-            <p className="mt-1 text-[11px] leading-snug text-amber-700">
-              Only {fmtQty(plan.filledQty, meta?.basePrecision ?? 8)} {meta?.baseAsset} is available at this price; the rest may not fill.
-            </p>
+            <p className="mt-1 text-[11px] leading-snug text-amber-700">Only {fmtQty(plan.filledQty, meta?.basePrecision ?? 8)} {meta?.baseAsset} available at this price.</p>
           ) : null}
         </div>
 
@@ -322,36 +322,23 @@ export function OrderPanel() {
 
         {formError ? <p className="rounded-md bg-neg/[0.06] px-2 py-1.5 text-[11.5px] leading-snug text-neg">{formError}</p> : null}
 
-        <button
-          type="button"
-          disabled={!ready}
-          onClick={() => setReviewing(true)}
-          className={`w-full py-2.5 text-[13px] font-semibold ${side === 'BUY' ? 'btn-buy' : 'btn-sell'}`}
-        >
-          {side === 'BUY' ? 'Review buy' : 'Review sell'} {meta?.baseAsset ?? ''}
+        <button type="button" disabled={!ready} onClick={() => setReviewing(true)} className={`w-full py-3 text-[14px] font-semibold ${side === 'BUY' ? 'btn-buy' : 'btn-sell'}`}>
+          {side === 'BUY' ? 'Buy' : 'Sell'} {meta?.baseAsset ?? ''}
         </button>
-        <p className="text-center text-[10.5px] leading-snug text-ink-400">
-          Simulated only. Fills use live Binance order-book depth at execution time, so the real fill can differ from the estimate.
-        </p>
       </div>
 
       <Modal
         open={reviewing}
         onClose={() => (submitting ? undefined : setReviewing(false))}
-        title="Confirm simulated order"
+        title="Confirm order"
         footer={
           <div className="flex gap-2">
             <button type="button" className="btn-ghost flex-1" onClick={() => setReviewing(false)} disabled={submitting}>
               Cancel
             </button>
-            <button
-              type="button"
-              className={`flex-1 ${side === 'BUY' ? 'btn-buy' : 'btn-sell'}`}
-              onClick={() => void submit()}
-              disabled={submitting}
-            >
+            <button type="button" className={`flex-1 ${side === 'BUY' ? 'btn-buy' : 'btn-sell'}`} onClick={() => void submit()} disabled={submitting}>
               {submitting ? <Spinner className="text-white" /> : null}
-              {submitting ? 'Placing…' : `Confirm ${side === 'BUY' ? 'buy' : 'sell'}`}
+              {submitting ? 'Placing…' : 'Confirm'}
             </button>
           </div>
         }
@@ -360,28 +347,19 @@ export function OrderPanel() {
           <KeyValue label="Pair" value={symbol} />
           <KeyValue label="Side" value={side === 'BUY' ? 'Buy' : 'Sell'} tone={side === 'BUY' ? 'text-pos' : 'text-neg'} />
           <KeyValue label="Type" value={type === 'MARKET' ? 'Market' : 'Limit'} />
-          <KeyValue label="Quantity" value={`${fmtQty(qtyUnits, meta?.basePrecision ?? 8)} ${meta?.baseAsset ?? ''}`} />
-          {type === 'LIMIT' ? <KeyValue label="Limit price" value={`${fmtPrice(priceUnits, precision)} USDT`} /> : null}
-          <KeyValue label="Estimated average" value={estAvg ? `${fmtPrice(estAvg, precision)} USDT` : '-'} />
-          <KeyValue label="Estimated value" value={`${fmtMoney(notional, 2)} USDT`} />
-          <KeyValue label={`Fee (${(feeBps / 100).toFixed(2)}%)`} value={`${fmtMoney(fee, 2)} USDT`} />
+          <KeyValue label="Amount" value={`${fmtQty(qtyUnits, meta?.basePrecision ?? 8)} ${meta?.baseAsset ?? ''}`} />
+          {type === 'LIMIT' ? <KeyValue label="Limit price" value={fmtInrPrice(priceUnits, precision)} /> : null}
+          <KeyValue label="Price" value={estAvg ? fmtInrPrice(estAvg, precision) : '-'} />
+          <KeyValue label="Value" value={fmtInr(notional)} />
+          <KeyValue label={`Fee (${(feeBps / 100).toFixed(2)}%)`} value={fmtInr(fee)} />
           <div className="mt-1 border-t border-ink-100 pt-1">
             <KeyValue
-              label={side === 'BUY' ? 'Total cost' : 'Net proceeds'}
-              value={`${fmtMoney(side === 'BUY' ? totalCost : netProceeds, 2)} USDT`}
-              tone="font-semibold text-ink-900"
+              label={side === 'BUY' ? 'You pay' : 'You get'}
+              value={fmtInr(side === 'BUY' ? totalCost : netProceeds)}
+              tone="font-semibold text-ink-900 text-[14px]"
             />
           </div>
-          <p className="pt-2 text-[11.5px] leading-snug text-ink-500">
-            {type === 'MARKET'
-              ? 'This order fills immediately against the live order book. If the book runs out of liquidity, the unfilled part is cancelled.'
-              : side === 'BUY'
-                ? 'Funds stay reserved until the order fills or you cancel it. Partial fills are possible.'
-                : 'Your coins stay reserved until the order fills or you cancel it. Partial fills are possible.'}
-          </p>
-          <p className="text-[11.5px] leading-snug text-ink-400">
-            Educational simulation with virtual funds. No real order is sent to Binance.
-          </p>
+          <p className="pt-2 text-[11.5px] leading-snug text-ink-400">Paper trade, virtual funds. Fills use the live order book.</p>
         </div>
       </Modal>
     </div>

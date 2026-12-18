@@ -12,6 +12,7 @@ import { History } from './pages/History';
 import { Watchlist } from './pages/Watchlist';
 import { Settings } from './pages/Settings';
 import { authEnabled, getEmail, getToken, signIn, signOut, signUp } from './lib/auth';
+import { startFx } from './lib/fx';
 import { ErrorNote, Spinner } from './components/ui';
 
 function currentRoute(): string {
@@ -151,6 +152,11 @@ export default function App() {
     const onHash = () => setRoute(currentRoute());
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  // One shared USD/INR rate for every rupee figure in the app.
+  useEffect(() => {
+    startFx();
   }, []);
 
   if (!signedIn) return <AuthScreen />;

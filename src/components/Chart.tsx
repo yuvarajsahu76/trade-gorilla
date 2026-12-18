@@ -12,6 +12,7 @@ import {
 } from 'lightweight-charts';
 import type { KlineEvent, SymbolMeta, Timeframe } from '../../shared/types';
 import { fetchKlines, type Candle } from '../lib/market';
+import { useFx } from '../lib/fx';
 import { ErrorNote, Spinner } from './ui';
 
 const UP = '#0f9d58';
@@ -38,11 +39,13 @@ export function PriceChart({
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Candles arrive in USDT; the chart is drawn in rupees.
+  const fx = useFx();
+  const mult = fx.rateNumber ?? 1;
 
   useEffect(() => {
     const element = holder.current;
     if (!element) return;
-    const precision = Math.min(Math.max(meta?.quotePrecision ?? 2, 0), 8);
     const chart = createChart(element, {
       width: element.clientWidth,
       height,
@@ -54,7 +57,7 @@ export function PriceChart({
         attributionLogo: false,
       },
       grid: { vertLines: { color: '#f1f3f6' }, horzLines: { color: '#f1f3f6' } },
-      rightPriceScale: { borderColor: '#e6e9ee', scaleMargins: { top: 0.08, bottom: 0.26 }, entireTextOnly: true },
+      rightPriceScale: { borderColor: '#e6e9ee', scaleMargins: { top: 0.08, bottom: 0.26 }, entireTextOnly: true, minimumWidth: 78 },
       timeScale: { borderColor: '#e6e9ee', timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 7 },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -70,7 +73,16 @@ export function PriceChart({
       borderVisible: false,
       wickUpColor: UP,
       wickDownColor: DOWN,
-      priceFormat: { type: 'price', precision, minMove: Number((10 ** -precision).toFixed(precision)) },
+      priceFormat: {
+        type: 'custom',
+        minMove: 0.01,
+        formatter: (price: number) => {
+          const abs = Math.abs(price);
+          if (abs >= 1e7) return `₹${(price / 1e7).toFixed(2)}Cr`;
+          if (abs >= 1e5) return `₹${(price / 1e5).toFixed(2)}L`;
+          return `₹${price.toFixed(2)}`;
+        },
+      },
     });
     const volume = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
@@ -106,7 +118,9 @@ export function PriceChart({
     fetchKlines(symbol, timeframe, 500)
       .then((candles) => {
         if (cancelled || !candleRef.current || !volumeRef.current) return;
-        candleRef.current.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
+        candleRef.current.setData(
+          candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open * mult, high: c.high * mult, low: c.low * mult, close: c.close * mult })),
+        );
         volumeRef.current.setData(
           candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.volume, color: c.close >= c.open ? 'rgba(15,157,88,0.25)' : 'rgba(217,48,37,0.22)' })),
         );
@@ -123,7 +137,7 @@ export function PriceChart({
     return () => {
       cancelled = true;
     };
-  }, [symbol, timeframe, reloadKey]);
+  }, [symbol, timeframe, reloadKey, mult]);
 
   // Refresh periodically so timeframes other than 1m stay current without a stream.
   useEffect(() => {
@@ -137,10 +151,10 @@ export function PriceChart({
     if (!candleRef.current || !volumeRef.current) return;
     const candle: Candle = {
       time: Math.floor(kline.openTime / 1000),
-      open: Number(kline.open),
-      high: Number(kline.high),
-      low: Number(kline.low),
-      close: Number(kline.close),
+      open: Number(kline.open) * mult,
+      high: Number(kline.high) * mult,
+      low: Number(kline.low) * mult,
+      close: Number(kline.close) * mult,
       volume: Number(kline.volume),
     };
     candleRef.current.update({ time: candle.time as UTCTimestamp, open: candle.open, high: candle.high, low: candle.low, close: candle.close });
@@ -149,7 +163,7 @@ export function PriceChart({
       value: candle.volume,
       color: candle.close >= candle.open ? 'rgba(15,157,88,0.25)' : 'rgba(217,48,37,0.22)',
     });
-  }, [kline, symbol, timeframe]);
+  }, [kline, symbol, timeframe, mult]);
 
   return (
     <div className="relative">

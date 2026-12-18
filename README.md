@@ -34,6 +34,18 @@ npm start            # http://localhost:8787
 First boot creates `data/tradegorilla.db` with a single local paper account holding
 **10,000 virtual USDT**. No sign-in is needed in this mode.
 
+### Rupees on screen
+
+Every money figure in the UI is shown in rupees with Indian digit grouping
+(`₹9,23,904.91`). The account itself is still denominated in USDT, because that is
+what the Binance pairs trade against: prices, balances, fills and fees are stored
+and computed in USDT, then multiplied by a live USD/INR rate for display only.
+The rate comes from a public endpoint (`open.er-api.com`, falling back to
+`cdn.jsdelivr.net/.../currency-api`), is cached in `localStorage` for reloads and
+refreshed every five minutes. If no rate can be fetched and none was ever cached,
+the UI falls back to showing USDT and says so in the header instead of inventing a
+rate. The rate and its timestamp are listed on the Settings screen.
+
 To open it on a phone on the same Wi-Fi, use the machine's LAN address, e.g.
 `http://192.168.1.20:8787` after `npm start`.
 

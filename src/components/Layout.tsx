@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useAccount } from '../lib/store';
 import { useMarket } from '../lib/marketContext';
-import { fmtSignedUsd, fmtUsd, toneTextOf } from '../lib/format';
+import { useFx } from '../lib/fx';
+import { fmtInr } from '../lib/format';
 import { StatusBadge } from './StatusBadge';
 import { Modal } from './ui';
 
@@ -33,10 +34,10 @@ function Logo() {
 export function Layout({ route, children }: { route: string; children: ReactNode }) {
   const { snapshot } = useAccount();
   const { status } = useMarket();
+  const fx = useFx();
   const [moreOpen, setMoreOpen] = useState(false);
 
   const equity = snapshot?.summary.equity ?? '0';
-  const totalPnl = snapshot?.summary.totalPnl ?? '0';
   const go = (id: string) => {
     window.location.hash = `#/${id === 'dashboard' ? '' : id}`;
     setMoreOpen(false);
@@ -48,7 +49,7 @@ export function Layout({ route, children }: { route: string; children: ReactNode
   return (
     <div className="flex min-h-full flex-col bg-ink-50/40">
       <header className="sticky top-0 z-30 border-b border-ink-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-3 sm:h-14 sm:px-5">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-3 sm:h-16 sm:px-6">
           <button type="button" onClick={() => go('dashboard')} className="shrink-0" aria-label="Trade Gorilla dashboard">
             <Logo />
           </button>
@@ -70,24 +71,25 @@ export function Layout({ route, children }: { route: string; children: ReactNode
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <div className="text-right leading-tight">
-              <p className="text-[10px] uppercase tracking-[0.05em] text-ink-400">Equity</p>
-              <p className="text-[13px] font-semibold tabular-nums text-ink-900">{fmtUsd(equity)}</p>
-            </div>
-            <div className={`hidden text-right leading-tight sm:block ${toneTextOf(totalPnl)}`}>
-              <p className="text-[10px] uppercase tracking-[0.05em] text-ink-400">Total P&amp;L</p>
-              <p className="text-[12.5px] font-medium tabular-nums">{fmtSignedUsd(totalPnl)}</p>
+              <p className="text-[11px] text-ink-500">Equity</p>
+              <p className="text-[14px] font-semibold tabular-nums tracking-[-0.01em] text-ink-900">{fmtInr(equity)}</p>
             </div>
             <StatusBadge />
           </div>
         </div>
+        {fx.rate === null && !fx.loading ? (
+          <div className="border-t border-amber-200 bg-amber-50/70 px-3 py-1 text-center text-[11px] text-amber-800">
+            Rupee rate unavailable right now, so amounts are shown in USDT.
+          </div>
+        ) : null}
       </header>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-24 pt-3 sm:px-5 sm:pb-10 sm:pt-4">{children}</main>
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 pb-24 pt-3 sm:px-6 sm:pb-10 sm:pt-5">{children}</main>
 
-      <footer className="mx-auto hidden w-full max-w-[1440px] items-center justify-between gap-4 px-5 pb-6 text-[11px] text-ink-400 sm:flex">
+      <footer className="mx-auto hidden w-full max-w-[1440px] items-center justify-between gap-4 px-6 pb-6 text-[11px] text-ink-400 sm:flex">
         <p>
-          Trade Gorilla is an educational paper-trading simulator. Virtual funds only, no real orders, no real money. Market data from Binance public
-          endpoints{status === 'LIVE' ? '' : ' (feed currently degraded)'}.
+          Paper trading only: virtual funds, no real orders. Prices from Binance public data{status === 'LIVE' ? '' : ' (feed degraded)'}. Rupees are a display
+          conversion of the USDT balance at the current USD/INR rate.
         </p>
         <p className="shrink-0">Not financial advice.</p>
       </footer>
@@ -99,7 +101,7 @@ export function Layout({ route, children }: { route: string; children: ReactNode
               key={item.id}
               type="button"
               onClick={() => go(item.id)}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium ${route === item.id ? 'text-ink-900' : 'text-ink-400'}`}
+              className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${route === item.id ? 'text-ink-900' : 'text-ink-400'}`}
             >
               <span className={`h-1 w-1 rounded-full ${route === item.id ? 'bg-ink-900' : 'bg-transparent'}`} />
               {item.label.replace('Open Orders', 'Orders')}
@@ -108,7 +110,7 @@ export function Layout({ route, children }: { route: string; children: ReactNode
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium ${secondary.some((i) => i.id === route) ? 'text-ink-900' : 'text-ink-400'}`}
+            className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${secondary.some((i) => i.id === route) ? 'text-ink-900' : 'text-ink-400'}`}
           >
             <span className={`h-1 w-1 rounded-full ${secondary.some((i) => i.id === route) ? 'bg-ink-900' : 'bg-transparent'}`} />
             More
@@ -123,7 +125,7 @@ export function Layout({ route, children }: { route: string; children: ReactNode
               key={item.id}
               type="button"
               onClick={() => go(item.id)}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-[13px] font-medium ${
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-[13.5px] font-medium ${
                 route === item.id ? 'bg-ink-100 text-ink-900' : 'text-ink-700 hover:bg-ink-50'
               }`}
             >
