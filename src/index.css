@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-white text-ink-900 antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::selection {
+    background: #dff3e6;
+  }
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+  :focus-visible {
+    outline: 2px solid #0b0d10;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-ink-200 bg-white;
+    box-shadow: 0 1px 2px rgba(11, 13, 16, 0.04);
+  }
+  .card-pad {
+    @apply p-3 sm:p-4;
+  }
+  .label {
+    @apply text-[11px] font-medium uppercase tracking-[0.04em] text-ink-400;
+  }
+  .value {
+    @apply tabular-nums font-semibold text-ink-900;
+  }
+  .muted {
+    @apply text-[12px] text-ink-500;
+  }
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply btn bg-ink-900 text-white hover:bg-ink-700;
+  }
+  .btn-ghost {
+    @apply btn border border-ink-200 bg-white text-ink-700 hover:bg-ink-50;
+  }
+  .btn-buy {
+    @apply btn bg-pos text-white hover:brightness-95;
+  }
+  .btn-sell {
+    @apply btn bg-neg text-white hover:brightness-95;
+  }
+  .field {
+    @apply w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-[13px] tabular-nums text-ink-900 placeholder:text-ink-300 focus:border-ink-400 focus:outline-none focus:ring-0 disabled:bg-ink-50;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium;
+  }
+  .th {
+    @apply whitespace-nowrap px-2 py-2 text-left text-[11px] font-medium uppercase tracking-[0.03em] text-ink-400;
+  }
+  .td {
+    @apply whitespace-nowrap px-2 py-2 text-[13px] tabular-nums;
+  }
+  .row-hover {
+    @apply hover:bg-ink-50/70;
+  }
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #dfe3e8;
+  border-radius: 999px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise {
+  animation: rise 0.18s ease-out;
+}

@@ -1,0 +1,35 @@
+# One-click deploy for Render (free Node web service).
+# 1. Push this repo to GitHub.
+# 2. In Render: New + -> Blueprint -> pick this repo -> Apply.
+# The free plan gives an ephemeral filesystem, so the paper account resets when the
+# service restarts or spins down. To keep it, upgrade the plan and uncomment the
+# disk + TRADE_GORILLA_DB block below.
+services:
+  - type: web
+    name: trade-gorilla
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.5.0
+      - key: APP_TZ
+        value: Asia/Kolkata
+      - key: DEFAULT_INITIAL_BALANCE
+        value: '10000'
+      - key: DEFAULT_FEE_BPS
+        value: '10'
+      - key: DEFAULT_SLIPPAGE_BPS
+        value: '0'
+      # Persistent SQLite (requires a paid instance type; free instances have ephemeral disk):
+      # - key: TRADE_GORILLA_DB
+      #   value: /var/data/tradegorilla.db
+    # disk:
+    #   name: trade-gorilla-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
