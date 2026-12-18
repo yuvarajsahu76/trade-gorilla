@@ -10,8 +10,9 @@ const STABLES = new Set(['USDCUSDT', 'FDUSDUSDT', 'TUSDUSDT', 'USDPUSDT', 'DAIUS
 
 function MiniMarket({ limit = 7 }: { limit?: number }) {
   const { mini, symbols, setSymbol } = useMarket();
+  // Built from the live ticker stream: the static build never downloads the full pair list.
   const rows = Object.values(mini)
-    .filter((t) => symbols.some((s) => s.symbol === t.symbol) && !STABLES.has(t.symbol))
+    .filter((t) => t.symbol.endsWith('USDT') && !STABLES.has(t.symbol))
     .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
     .slice(0, limit);
 
