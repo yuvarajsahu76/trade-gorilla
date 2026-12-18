@@ -15,7 +15,8 @@
     "serve": "tsx server/index.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --import tsx --test server/__tests__/*.test.ts",
-    "shots": "node scripts/screenshots.mjs"
+    "shots": "node scripts/screenshots.mjs",
+    "build:static": "tsc --noEmit -p tsconfig.json && VITE_STATIC_MODE=true VITE_BASE=${VITE_BASE:-/trade-gorilla/} vite build --outDir dist-static"
   },
   "dependencies": {
     "express": "^4.19.2",

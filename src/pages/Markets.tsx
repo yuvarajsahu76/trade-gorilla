@@ -15,19 +15,25 @@ export function Markets() {
   const watchlist = new Set(snapshot?.watchlist ?? []);
 
   const rows = useMemo(() => {
-    const list = symbols.map((meta) => {
-      const ticker = mini[meta.symbol];
-      return {
-        meta,
-        price: ticker?.close ?? null,
-        change: ticker ? Number(ticker.priceChangePercent) : null,
-        high: ticker?.high ?? null,
-        low: ticker?.low ?? null,
-        volume: ticker ? Number(ticker.quoteVolume) : 0,
-      };
-    });
+    const metaBySymbol = new Map(symbols.map((s) => [s.symbol, s]));
+    const source = Object.values(mini).filter((t) => t.symbol.endsWith('USDT'));
+    const list = (source.length ? source : symbols.map((s) => ({ symbol: s.symbol, close: null, priceChangePercent: null, high: null, low: null, quoteVolume: '0' }))).map(
+      (ticker) => {
+        const meta = metaBySymbol.get(ticker.symbol);
+        return {
+          symbol: ticker.symbol,
+          base: meta?.baseAsset ?? ticker.symbol.replace('USDT', ''),
+          precision: meta?.quotePrecision ?? 2,
+          price: ticker.close ?? null,
+          change: ticker.priceChangePercent === null || ticker.priceChangePercent === undefined ? null : Number(ticker.priceChangePercent),
+          high: ticker.high ?? null,
+          low: ticker.low ?? null,
+          volume: Number(ticker.quoteVolume ?? 0),
+        };
+      },
+    );
     const filtered = query.trim()
-      ? list.filter((row) => row.meta.symbol.toLowerCase().includes(query.trim().toLowerCase()) || row.meta.baseAsset.toLowerCase().includes(query.trim().toLowerCase()))
+      ? list.filter((row) => row.symbol.toLowerCase().includes(query.trim().toLowerCase()))
       : list;
     filtered.sort((a, b) => {
       switch (sort) {
@@ -36,7 +42,7 @@ export function Markets() {
         case 'price':
           return Number(b.price ?? 0) - Number(a.price ?? 0);
         case 'symbol':
-          return a.meta.symbol.localeCompare(b.meta.symbol);
+          return a.symbol.localeCompare(b.symbol);
         default:
           return b.volume - a.volume;
       }
@@ -55,7 +61,7 @@ export function Markets() {
       <Card>
         <CardHeader
           title="Markets"
-          subtitle={`${symbols.length} USDT spot pairs from Binance exchangeInfo`}
+          subtitle={`${rows.length} USDT spot pairs from Binance public market data`}
           action={
             <div className="flex items-center gap-2">
               <input
@@ -74,7 +80,7 @@ export function Markets() {
             </div>
           }
         />
-        {!symbols.length ? (
+        {!rows.length ? (
           <EmptyState title="No pairs loaded" detail="The trading-pair list comes from Binance exchangeInfo. It will appear as soon as the server can reach Binance." />
         ) : rows.length === 0 ? (
           <EmptyState title="No matches" detail={`Nothing matched "${query}".`} />
@@ -94,32 +100,32 @@ export function Markets() {
               </thead>
               <tbody className="divide-y divide-ink-100">
                 {rows.map((row) => (
-                  <tr key={row.meta.symbol} className="row-hover cursor-pointer" onClick={() => openTrade(row.meta.symbol)}>
+                  <tr key={row.symbol} className="row-hover cursor-pointer" onClick={() => openTrade(row.symbol)}>
                     <td className="td">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-ink-900">{row.meta.baseAsset}</span>
+                        <span className="font-medium text-ink-900">{row.base}</span>
                         <span className="text-[11px] text-ink-400">/USDT</span>
                       </div>
                     </td>
-                    <td className="td text-right text-ink-900">{row.price ? fmtPrice(row.price, row.meta.quotePrecision) : <span className="text-ink-300">no feed</span>}</td>
+                    <td className="td text-right text-ink-900">{row.price ? fmtPrice(row.price, row.precision) : <span className="text-ink-300">no feed</span>}</td>
                     <td className={`td text-right ${row.change === null ? 'text-ink-300' : row.change >= 0 ? 'text-pos' : 'text-neg'}`}>
                       {row.change === null ? '-' : `${row.change >= 0 ? '+' : ''}${row.change.toFixed(2)}%`}
                     </td>
-                    <td className="td hidden text-right text-ink-600 sm:table-cell">{row.high ? fmtPrice(row.high, row.meta.quotePrecision) : '-'}</td>
-                    <td className="td hidden text-right text-ink-600 sm:table-cell">{row.low ? fmtPrice(row.low, row.meta.quotePrecision) : '-'}</td>
+                    <td className="td hidden text-right text-ink-600 sm:table-cell">{row.high ? fmtPrice(row.high, row.precision) : '-'}</td>
+                    <td className="td hidden text-right text-ink-600 sm:table-cell">{row.low ? fmtPrice(row.low, row.precision) : '-'}</td>
                     <td className="td text-right text-ink-600">{row.volume ? `$${(row.volume / 1_000_000).toFixed(2)}M` : '-'}</td>
                     <td className="td text-right">
                       <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                          if (watchlist.has(row.meta.symbol)) void removeWatch(row.meta.symbol);
-                          else void addWatch(row.meta.symbol);
+                          if (watchlist.has(row.symbol)) void removeWatch(row.symbol);
+                          else void addWatch(row.symbol);
                         }}
-                        aria-label={watchlist.has(row.meta.symbol) ? `Remove ${row.meta.symbol} from watchlist` : `Add ${row.meta.symbol} to watchlist`}
-                        className={`rounded-md px-1.5 py-1 text-[13px] leading-none ${watchlist.has(row.meta.symbol) ? 'text-amber-500' : 'text-ink-300 hover:text-ink-500'}`}
+                        aria-label={watchlist.has(row.symbol) ? `Remove ${row.symbol} from watchlist` : `Add ${row.symbol} to watchlist`}
+                        className={`rounded-md px-1.5 py-1 text-[13px] leading-none ${watchlist.has(row.symbol) ? 'text-amber-500' : 'text-ink-300 hover:text-ink-500'}`}
                       >
-                        {watchlist.has(row.meta.symbol) ? '★' : '☆'}
+                        {watchlist.has(row.symbol) ? '★' : '☆'}
                       </button>
                     </td>
                   </tr>

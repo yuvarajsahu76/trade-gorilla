@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Timeframe } from '../../shared/types';
 import { useMarket } from '../lib/marketContext';
+import { api } from '../lib/api';
 import { useAccount } from '../lib/store';
 import { fmtPct, fmtPrice, fmtQty, fmtUsd, timeAgo } from '../lib/format';
 import { PriceChart } from '../components/Chart';
@@ -24,8 +25,17 @@ function PairPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState('');
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q ? symbols.filter((s) => s.symbol.toLowerCase().includes(q)) : symbols;
-    return [...list].sort((a, b) => Number(mini[b.symbol]?.quoteVolume ?? 0) - Number(mini[a.symbol]?.quoteVolume ?? 0)).slice(0, 60);
+    const metaBySymbol = new Map(symbols.map((s) => [s.symbol, s]));
+    const all = Object.values(mini).filter((t) => t.symbol.endsWith('USDT'));
+    const list = all.length ? all : symbols.map((s) => ({ symbol: s.symbol, close: null, priceChangePercent: null, quoteVolume: '0' }));
+    const filtered = q ? list.filter((t) => t.symbol.toLowerCase().includes(q)) : list;
+    return [...filtered].sort((a, b) => Number(b.quoteVolume ?? 0) - Number(a.quoteVolume ?? 0)).slice(0, 60).map((t) => ({
+      symbol: t.symbol,
+      base: metaBySymbol.get(t.symbol)?.baseAsset ?? t.symbol.replace('USDT', ''),
+      precision: metaBySymbol.get(t.symbol)?.quotePrecision ?? 2,
+      price: t.close ?? null,
+      change: t.priceChangePercent === null || t.priceChangePercent === undefined ? null : Number(t.priceChangePercent),
+    }));
   }, [symbols, mini, query]);
 
   return (
@@ -39,31 +49,26 @@ function PairPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
         aria-label="Search pairs"
       />
       <div className="max-h-[50vh] overflow-y-auto scroll-thin">
-        {rows.map((meta) => {
-          const ticker = mini[meta.symbol];
-          return (
-            <button
-              key={meta.symbol}
-              type="button"
-              onClick={() => {
-                setSymbol(meta.symbol);
-                onClose();
-              }}
-              className={`flex w-full items-center justify-between rounded-lg px-2 py-2 text-left hover:bg-ink-50 ${symbol === meta.symbol ? 'bg-ink-100' : ''}`}
-            >
-              <span className="text-[13px] font-medium text-ink-900">
-                {meta.baseAsset}
-                <span className="text-[11px] font-normal text-ink-400">/USDT</span>
-              </span>
-              <span className="flex items-center gap-2 text-[12px] tabular-nums">
-                <span className="text-ink-700">{ticker ? fmtPrice(ticker.close, meta.quotePrecision) : '-'}</span>
-                <span className={ticker && Number(ticker.priceChangePercent) >= 0 ? 'text-pos' : 'text-neg'}>
-                  {ticker ? `${Number(ticker.priceChangePercent) >= 0 ? '+' : ''}${Number(ticker.priceChangePercent).toFixed(2)}%` : ''}
-                </span>
-              </span>
-            </button>
-          );
-        })}
+        {rows.map((row) => (
+          <button
+            key={row.symbol}
+            type="button"
+            onClick={() => {
+              setSymbol(row.symbol);
+              onClose();
+            }}
+            className={`flex w-full items-center justify-between rounded-lg px-2 py-2 text-left hover:bg-ink-50 ${symbol === row.symbol ? 'bg-ink-100' : ''}`}
+          >
+            <span className="text-[13px] font-medium text-ink-900">
+              {row.base}
+              <span className="text-[11px] font-normal text-ink-400">/USDT</span>
+            </span>
+            <span className="flex items-center gap-2 text-[12px] tabular-nums">
+              <span className="text-ink-700">{row.price ? fmtPrice(row.price, row.precision) : '-'}</span>
+              <span className={row.change !== null && row.change >= 0 ? 'text-pos' : 'text-neg'}>{row.change !== null ? `${row.change >= 0 ? '+' : ''}${row.change.toFixed(2)}%` : ''}</span>
+            </span>
+          </button>
+        ))}
         {!rows.length ? <p className="px-2 py-6 text-center text-[12px] text-ink-400">No pair matched.</p> : null}
       </div>
     </Modal>
@@ -72,8 +77,20 @@ function PairPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 export function Trade() {
   const { symbol, meta, ticker, mini, book, trades, timeframe, setTimeframe, kline, status } = useMarket();
-  const { snapshot, cancelOrder } = useAccount();
+  const { snapshot, cancelOrder, refresh } = useAccount();
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Static build: the full exchangeInfo list is not downloaded, so load this pair's filters on demand.
+  useEffect(() => {
+    if (meta) return;
+    let cancelled = false;
+    void api.ensureSymbol(symbol).then(() => {
+      if (!cancelled) void refresh(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [meta, symbol, refresh]);
 
   const live = ticker ?? (mini[symbol] ? { lastPrice: mini[symbol].close, priceChangePercent: mini[symbol].priceChangePercent, high: mini[symbol].high, low: mini[symbol].low, quoteVolume: mini[symbol].quoteVolume, volume: mini[symbol].volume, priceChange: '0', symbol, eventTime: mini[symbol].eventTime } : null);
   const change = live ? Number(live.priceChangePercent) : null;

@@ -129,7 +129,7 @@ export interface AccountSnapshot {
   symbols: SymbolMeta[];
   prices: Record<string, string>;
   serverTime: number;
-  mode: 'local' | 'supabase';
+  mode: 'local' | 'supabase' | 'browser';
   authMode: 'local' | 'supabase';
   tz: string;
 }

@@ -1,4 +1,5 @@
 import type { ConnStatus, DepthEvent, KlineEvent, MiniTicker, Timeframe, TickerEvent, TradeEvent } from '../../shared/types';
+import { STATIC_MODE } from './mode';
 
 const WS_URL = 'wss://data-stream.binance.vision/ws';
 const REST_BASE = 'https://data-api.binance.vision';
@@ -44,7 +45,8 @@ async function restJson<T>(direct: string, relay: string): Promise<T> {
     const response = await fetch(direct, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return (await response.json()) as T;
-  } catch {
+  } catch (error) {
+    if (STATIC_MODE) throw error; // no server to relay through in the static build
     const response = await fetch(relay, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return (await response.json()) as T;
@@ -157,6 +159,7 @@ class BinanceStream {
 
   /** One REST snapshot so the market list is populated before the stream fills in. */
   private async seedMiniTickers() {
+    if (STATIC_MODE) return; // the stream fills the map; there is no server snapshot to seed from
     try {
       const response = await fetch('/api/ticker');
       if (!response.ok) return;
@@ -367,7 +370,7 @@ class BinanceStream {
 
   /** Server-relayed REST fallback, clearly marked so the UI can show DELAYED. */
   private startRelay() {
-    if (this.relayTimer) return;
+    if (this.relayTimer || STATIC_MODE) return;
     const poll = async () => {
       try {
         const [tickers, depth, trades] = await Promise.all([

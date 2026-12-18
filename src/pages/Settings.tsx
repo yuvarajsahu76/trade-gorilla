@@ -131,14 +131,19 @@ export function Settings() {
       <Card>
         <CardHeader title="Account" subtitle="How this build stores your paper account" />
         <div className="p-3 sm:p-4">
-          <KeyValue label="Storage mode" value={snapshot.mode === 'supabase' ? 'Supabase Postgres' : 'Local SQLite (server-side)'} />
+          <KeyValue
+            label="Storage mode"
+            value={snapshot.mode === 'supabase' ? 'Supabase Postgres' : snapshot.mode === 'browser' ? 'This browser (IndexedDB)' : 'Local SQLite (server-side)'}
+          />
           <KeyValue label="Authentication" value={snapshot.authMode === 'supabase' ? 'Supabase Auth' : 'Single local account'} />
           <KeyValue label="Timezone" value={snapshot.tz} />
           <KeyValue label="Session started" value={account.dayStartDate} />
           <KeyValue label="Starting balance" value={`${fmtUsd(account.initialBalance)} USDT`} />
           <KeyValue label="Account created" value={fmtDateTime(account.createdAt, snapshot.tz)} />
           <p className="mt-2 text-[11px] leading-snug text-ink-400">
-            All balance-changing operations run on the server inside a database transaction. The browser never sends balances and cannot set prices.
+            {snapshot.mode === 'browser'
+              ? 'Everything runs in this browser tab against live Binance market data. The account is saved in IndexedDB, so a reload keeps it; clearing site data starts a fresh 10,000 USDT account.'
+              : 'All balance-changing operations run on the server inside a database transaction. The browser never sends balances and cannot set prices.'}
           </p>
         </div>
       </Card>
