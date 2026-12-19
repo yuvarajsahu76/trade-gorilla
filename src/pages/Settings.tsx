@@ -100,23 +100,26 @@ export function Settings() {
           <KeyValue label="Equity" value={fmtInr(snapshot.summary.equity)} />
           <KeyValue label="Starting balance" value={fmtInr(account.initialBalance)} />
           <KeyValue label="Rupee rate" value={rateText} />
-          <KeyValue
-            label="Rate source"
-            value={
-              <span className="inline-flex items-baseline gap-1.5">
-                <span>{fx.source ?? '-'}</span>
-                <a
-                  className="text-ink-600 underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
-                  href="https://www.exchangerate-api.com/docs/free"
-                  rel="noreferrer"
-                  target="_blank"
-                  aria-label="ExchangeRate-API free endpoint attribution"
-                >
-                  Attribution
-                </a>
-              </span>
-            }
-          />
+          <KeyValue label="Rate source" value={fx.source ?? '-'} />
+          <div className="-mt-1 flex justify-end gap-2 text-[11px]">
+            <a
+              className="text-ink-600 underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
+              href="https://www.exchangerate-api.com"
+              rel="noreferrer"
+              target="_blank"
+            >
+              Rates By Exchange Rate API
+            </a>
+            <a
+              className="text-ink-600 underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
+              href="https://www.exchangerate-api.com/docs/free"
+              rel="noreferrer"
+              target="_blank"
+              aria-label="ExchangeRate-API free endpoint documentation"
+            >
+              Docs
+            </a>
+          </div>
           <KeyValue label="Rate fetched" value={rateFetchedText} />
           <KeyValue label="Timezone" value={snapshot.tz} />
           <KeyValue label="Storage" value={snapshot.mode === 'browser' ? 'This browser' : snapshot.mode === 'supabase' ? 'Supabase' : 'Server (SQLite)'} />
