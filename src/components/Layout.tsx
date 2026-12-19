@@ -88,8 +88,7 @@ export function Layout({ route, children }: { route: string; children: ReactNode
 
       <footer className="mx-auto hidden w-full max-w-[1440px] items-center justify-between gap-4 px-6 pb-6 text-[11px] text-ink-400 sm:flex">
         <p>
-          Paper trading only: virtual funds, no real orders. Prices from Binance public data{status === 'LIVE' ? '' : ' (feed degraded)'}. Rupees are a display
-          conversion of the USDT balance at the current USD/INR rate.
+          Paper trading only: virtual funds, no real orders. Prices from Binance public data{status === 'LIVE' ? '' : ' (feed degraded)'}. INR is an estimate using a daily USD/INR rate.
         </p>
         <p className="shrink-0">Not financial advice.</p>
       </footer>

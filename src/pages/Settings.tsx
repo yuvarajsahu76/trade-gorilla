@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from '../lib/store';
 import { useFx } from '../lib/fx';
-import { fmtDateTime, fmtInr, inrInputFromUsdt, usdtFromInrInput } from '../lib/format';
+import { fmtInr, inrInputFromUsdt, usdtFromInrInput } from '../lib/format';
 import { useToast } from '../lib/toast';
 import { ApiClientError } from '../lib/api';
 import { formatDecimal, parseDecimal } from '../../shared/money';
@@ -80,6 +80,17 @@ export function Settings() {
   };
 
   const rateText = fx.rateNumber ? `1 USDT = ₹${fx.rateNumber.toFixed(2)}` : 'unavailable';
+  const rateFetchedText = fx.asOf
+    ? new Intl.DateTimeFormat('en-GB', {
+        timeZone: snapshot.tz,
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(new Date(fx.asOf))
+    : '-';
 
   return (
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
@@ -89,8 +100,24 @@ export function Settings() {
           <KeyValue label="Equity" value={fmtInr(snapshot.summary.equity)} />
           <KeyValue label="Starting balance" value={fmtInr(account.initialBalance)} />
           <KeyValue label="Rupee rate" value={rateText} />
-          <KeyValue label="Rate source" value={fx.source ?? '-'} />
-          <KeyValue label="Rate updated" value={fx.asOf ? fmtDateTime(fx.asOf, snapshot.tz) : '-'} />
+          <KeyValue
+            label="Rate source"
+            value={
+              <span className="inline-flex items-baseline gap-1.5">
+                <span>{fx.source ?? '-'}</span>
+                <a
+                  className="text-ink-600 underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
+                  href="https://www.exchangerate-api.com/docs/free"
+                  rel="noreferrer"
+                  target="_blank"
+                  aria-label="ExchangeRate-API free endpoint attribution"
+                >
+                  Attribution
+                </a>
+              </span>
+            }
+          />
+          <KeyValue label="Rate fetched" value={rateFetchedText} />
           <KeyValue label="Timezone" value={snapshot.tz} />
           <KeyValue label="Storage" value={snapshot.mode === 'browser' ? 'This browser' : snapshot.mode === 'supabase' ? 'Supabase' : 'Server (SQLite)'} />
         </div>
@@ -170,8 +197,8 @@ export function Settings() {
 
       <div className="lg:col-span-2">
         <div className="px-1 text-[11px] leading-relaxed text-ink-400">
-          Paper trading only. Balances are virtual USDT, shown in rupees at the current USD/INR rate; no real orders are sent. Prices from Binance public
-          market data. Not financial advice.
+          Paper trading only. Balances are virtual USDT; INR amounts are estimates using a daily USD/INR
+          rate. No real orders are sent. Crypto prices come from Binance public market data. Not financial advice.
         </div>
       </div>
 
